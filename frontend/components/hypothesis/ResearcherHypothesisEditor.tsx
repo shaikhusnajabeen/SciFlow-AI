@@ -91,8 +91,10 @@ export function ResearcherHypothesisEditor({
   const [nullHypothesis, setNullHypothesis] = useState("");
   const [alternativeHypothesis, setAlternativeHypothesis] = useState("");
   const [independentVars, setIndependentVars] = useState<string[]>([]);
+  const [unmatchedIndependentVars, setUnmatchedIndependentVars] = useState<string[]>([]);
   const [manualIndepText, setManualIndepText] = useState("");
   const [dependentVar, setDependentVar] = useState("");
+  const [unmatchedDependentVar, setUnmatchedDependentVar] = useState<string | null>(null);
   const [statisticalMethod, setStatisticalMethod] =
     useState<SupportedMethod>("OLS regression");
   const [rationale, setRationale] = useState("");
@@ -136,6 +138,60 @@ export function ResearcherHypothesisEditor({
   const hasDatasetColumns = analyticalColumns.length > 0;
   const selectableColumns = numericColumns.length > 0 ? numericColumns : analyticalColumns;
 
+  const applyRecordToForm = (
+    rec: ResearcherHypothesisResponse | null,
+    availableCols: string[]
+  ) => {
+    const hasCols = availableCols.length > 0;
+    if (rec) {
+      setResearchHypothesis(rec.research_hypothesis);
+      setNullHypothesis(rec.null_hypothesis);
+      setAlternativeHypothesis(rec.alternative_hypothesis);
+      if (hasCols) {
+        const colSet = new Set(availableCols);
+        const matchedIndep = rec.independent_variables.filter((col) =>
+          colSet.has(col)
+        );
+        const unmatchedIndep = rec.independent_variables.filter(
+          (col) => !colSet.has(col)
+        );
+        setIndependentVars(matchedIndep);
+        setUnmatchedIndependentVars(unmatchedIndep);
+        setManualIndepText(matchedIndep.join(", "));
+        if (colSet.has(rec.dependent_variable)) {
+          setDependentVar(rec.dependent_variable);
+          setUnmatchedDependentVar(null);
+        } else {
+          setDependentVar("");
+          setUnmatchedDependentVar(rec.dependent_variable || null);
+        }
+      } else {
+        setIndependentVars(rec.independent_variables);
+        setUnmatchedIndependentVars([]);
+        setManualIndepText(rec.independent_variables.join(", "));
+        setDependentVar(rec.dependent_variable);
+        setUnmatchedDependentVar(null);
+      }
+      setStatisticalMethod(
+        isSupportedMethod(rec.statistical_method)
+          ? rec.statistical_method
+          : "OLS regression"
+      );
+      setRationale(rec.rationale);
+    } else {
+      setResearchHypothesis("");
+      setNullHypothesis("");
+      setAlternativeHypothesis("");
+      setIndependentVars([]);
+      setUnmatchedIndependentVars([]);
+      setManualIndepText("");
+      setDependentVar("");
+      setUnmatchedDependentVar(null);
+      setStatisticalMethod("OLS regression");
+      setRationale("");
+    }
+  };
+
   // Keep form synchronized when switching projects or fetching saved hypothesis
   useEffect(() => {
     let active = true;
@@ -150,31 +206,8 @@ export function ResearcherHypothesisEditor({
       .then((rec) => {
         if (!active) return;
         setLoadedRecord(rec);
-        if (rec) {
-          setResearchHypothesis(rec.research_hypothesis);
-          setNullHypothesis(rec.null_hypothesis);
-          setAlternativeHypothesis(rec.alternative_hypothesis);
-          setIndependentVars(rec.independent_variables);
-          setManualIndepText(rec.independent_variables.join(", "));
-          setDependentVar(rec.dependent_variable);
-          setStatisticalMethod(
-            isSupportedMethod(rec.statistical_method)
-              ? rec.statistical_method
-              : "OLS regression"
-          );
-          setRationale(rec.rationale);
-          setIsExpanded(false);
-        } else {
-          setResearchHypothesis("");
-          setNullHypothesis("");
-          setAlternativeHypothesis("");
-          setIndependentVars([]);
-          setManualIndepText("");
-          setDependentVar("");
-          setStatisticalMethod("OLS regression");
-          setRationale("");
-          setIsExpanded(true);
-        }
+        applyRecordToForm(rec, selectableColumns);
+        setIsExpanded(!rec);
       })
       .catch((err) => {
         if (!active) return;
@@ -191,7 +224,26 @@ export function ResearcherHypothesisEditor({
     return () => {
       active = false;
     };
-  }, [researchId]);
+  }, [researchId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reconcile previously saved variables when active dataset columns finish loading or change
+  useEffect(() => {
+    if (!hasDatasetColumns) return;
+    const colSet = new Set(selectableColumns);
+    const droppedIndep = independentVars.filter((col) => !colSet.has(col));
+    if (droppedIndep.length > 0) {
+      const matchedIndep = independentVars.filter((col) => colSet.has(col));
+      setIndependentVars(matchedIndep);
+      setManualIndepText(matchedIndep.join(", "));
+      setUnmatchedIndependentVars((existing) =>
+        Array.from(new Set([...existing, ...droppedIndep]))
+      );
+    }
+    if (dependentVar && !colSet.has(dependentVar)) {
+      setUnmatchedDependentVar(dependentVar);
+      setDependentVar("");
+    }
+  }, [hasDatasetColumns, selectableColumns, independentVars, dependentVar]);
 
   const provenance = useMemo(() => {
     if (loadedRecord) {
@@ -240,17 +292,22 @@ export function ResearcherHypothesisEditor({
   }, [hasDatasetColumns, independentVars, manualIndepText]);
 
   const toggleIndependentVar = (col: string) => {
-    setIndependentVars((prev) =>
-      prev.includes(col) ? prev.filter((item) => item !== col) : [...prev, col]
-    );
+    const next = independentVars.includes(col)
+      ? independentVars.filter((item) => item !== col)
+      : [...independentVars, col];
+    setIndependentVars(next);
+    setManualIndepText(next.join(", "));
   };
 
   const handleDependentChange = (nextDep: string) => {
     setDependentVar(nextDep);
     if (nextDep) {
-      setIndependentVars((prev) =>
-        prev.filter((col) => col.toLowerCase() !== nextDep.toLowerCase())
+      setUnmatchedDependentVar(null);
+      const next = independentVars.filter(
+        (col) => col.toLowerCase() !== nextDep.toLowerCase()
       );
+      setIndependentVars(next);
+      setManualIndepText(next.join(", "));
     }
   };
 
@@ -359,6 +416,7 @@ export function ResearcherHypothesisEditor({
     try {
       const saved = await saveResearcherHypothesis(researchId, payload);
       setLoadedRecord(saved);
+      applyRecordToForm(saved, selectableColumns);
       setStep("edit");
       setConfirmChecked(false);
       setIsExpanded(false);
@@ -585,6 +643,45 @@ export function ResearcherHypothesisEditor({
               ) : null}
             </div>
 
+            {hasDatasetColumns &&
+            (unmatchedIndependentVars.length > 0 || unmatchedDependentVar) ? (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold">
+                    Previous saved variable name(s) do not match the active dataset columns:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUnmatchedIndependentVars([]);
+                      setUnmatchedDependentVar(null);
+                    }}
+                    className="rounded border border-amber-300 bg-white px-2 py-0.5 font-medium text-amber-800 hover:bg-amber-100"
+                  >
+                    Dismiss notice
+                  </button>
+                </div>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  {unmatchedIndependentVars.map((col) => (
+                    <li key={`unmatched-indep-${col}`}>
+                      Independent: <code className="rounded bg-amber-100 px-1 font-mono">{col}</code>
+                    </li>
+                  ))}
+                  {unmatchedDependentVar ? (
+                    <li>
+                      Dependent:{" "}
+                      <code className="rounded bg-amber-100 px-1 font-mono">
+                        {unmatchedDependentVar}
+                      </code>
+                    </li>
+                  ) : null}
+                </ul>
+                <p className="mt-1 text-amber-800">
+                  These unmatched entries are excluded from validation and will be replaced by the exact CSV columns you select below when you save.
+                </p>
+              </div>
+            ) : null}
+
             {hasDatasetColumns ? (
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
@@ -748,8 +845,10 @@ export function ResearcherHypothesisEditor({
                 <button
                   type="button"
                   onClick={() => {
+                    applyRecordToForm(loadedRecord, selectableColumns);
                     setIsExpanded(false);
                     setValidationErrors([]);
+                    setStep("edit");
                   }}
                   className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
