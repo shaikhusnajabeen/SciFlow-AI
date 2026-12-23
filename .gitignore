@@ -1,0 +1,21 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+.next-dev/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.log
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploaded research data
+backend/uploads/*.csv
+
+# Generated TypeScript build file
+*.tsbuildinfo

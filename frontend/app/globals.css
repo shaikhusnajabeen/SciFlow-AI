@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  background-color: #f6f8fc;
+  color: #0f172a;
+}
+
+@page {
+  size: A4;
+  margin: 14mm 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .report-heading {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .report-quote,
+  .report-code,
+  .report-table-wrap tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .report-table-wrap {
+    overflow: visible !important;
+    width: 100% !important;
+  }
+
+  .report-table {
+    width: 100% !important;
+    table-layout: auto !important;
+    border-collapse: collapse !important;
+  }
+
+  .report-table thead {
+    display: table-header-group;
+  }
+
+  .report-table th,
+  .report-table td {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .markdown-report a {
+    overflow-wrap: anywhere;
+    text-decoration: none;
+  }
+}

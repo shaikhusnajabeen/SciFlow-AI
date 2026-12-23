@@ -1,0 +1,28 @@
+# Backend core dependencies (Phase 1)
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.32.0,<1.0.0
+pydantic>=2.9.0,<3.0.0
+pydantic-settings>=2.6.0,<3.0.0
+sqlalchemy>=2.0.36,<3.0.0
+python-dotenv>=1.0.1,<2.0.0
+python-multipart>=0.0.12,<1.0.0
+
+# Multi-agent orchestration & LLM providers (Phase 2)
+langgraph>=0.2.60,<2.0.0
+langchain-core>=0.3.30,<2.0.0
+langchain>=0.3.15,<2.0.0
+langchain-groq>=0.2.4,<2.0.0
+langchain-openai>=0.3.0,<2.0.0
+langchain-anthropic>=0.3.3,<2.0.0
+
+# Scientific retrieval, data processing, statistics & visualization (Phase 3)
+pandas>=2.2.0,<3.0.0
+numpy>=2.0.0,<3.0.0
+scipy>=1.14.0,<2.0.0
+statsmodels>=0.14.4,<1.0.0
+scikit-learn>=1.5.2,<2.0.0
+plotly>=5.24.0,<7.0.0
+
+# Testing
+pytest>=8.3.0,<9.0.0
+httpx>=0.27.0,<1.0.0
